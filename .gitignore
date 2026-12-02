@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 .venv/
 *.db
+
+academia-php/app/config.php
+academia-php/app/storage/
