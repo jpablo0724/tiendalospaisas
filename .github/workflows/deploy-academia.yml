@@ -1,0 +1,50 @@
+name: Desplegar academia a Hostinger
+
+# Al subir cambios de academia-php a main, se copian solos al hosting por SSH (rsync).
+# Nunca se toca app/config.php ni app/storage, y no se borra nada del servidor.
+on:
+  push:
+    branches: [main]
+    paths: ['academia-php/**', '.github/workflows/deploy-academia.yml']
+  workflow_dispatch:
+
+concurrency: deploy-academia
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      USER_SSH: ${{ secrets.DEPLOY_USER }}
+      KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar SSH
+        id: ssh
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOST" ] || [ -z "$USER_SSH" ] || [ -z "$KNOWN" ]; then
+            echo "::notice::Faltan los secretos DEPLOY_*; se omite el despliegue."
+            echo "ok=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          echo "ok=si" >> "$GITHUB_OUTPUT"
+
+      - name: Subir public_html y app
+        if: steps.ssh.outputs.ok == 'si'
+        run: |
+          R=domains/academialospaisas.com
+          SSH="ssh -i ~/.ssh/id_deploy -p 65002 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          rsync -rlptz --exclude='.git*' -e "$SSH" academia-php/public_html/ "$USER_SSH@$HOST:$R/public_html/"
+          rsync -rlptz --exclude='.git*' --exclude='config.php' --exclude='config.php.bak' --exclude='storage/' --exclude='*.sql' \
+            -e "$SSH" academia-php/app/ "$USER_SSH@$HOST:$R/app/"
+
+      - name: Comprobar sintaxis PHP en el servidor
+        if: steps.ssh.outputs.ok == 'si'
+        run: |
+          R=domains/academialospaisas.com
+          ssh -i ~/.ssh/id_deploy -p 65002 -o IdentitiesOnly=yes "$USER_SSH@$HOST" \
+            "cd $R && for f in \$(find public_html app -maxdepth 2 -name '*.php' -newermt '-10 minutes'); do php -l \$f | grep -v 'No syntax' || true; done; echo listo"
