@@ -307,3 +307,15 @@ button.dl{border:0;font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-semi
 .chat-send{border:0;font:inherit;font-weight:var(--fw-semi);cursor:pointer;margin-left:auto;height:2.1rem;padding:0 var(--s4)}
 .chat-send:disabled{opacity:.55;cursor:not-allowed}
 .chat-form .comp-bar{justify-content:flex-start}
+
+/* Menú lateral desplegable: Editor con IA > Imagen / Texto */
+.grp>summary{position:relative;display:flex;align-items:center;gap:var(--s3);height:var(--control-h);padding:0 var(--s3);border-radius:var(--r-md);color:var(--night-muted);font-size:var(--fs-sm);font-weight:var(--fw-semi);cursor:pointer;list-style:none;transition:background .15s,color .15s}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary:hover{background:var(--night-2);color:var(--night-text)}
+.grp>summary.on{color:#fff}
+.grp>summary .soon{margin-left:auto}
+.grp>summary .chev{width:1rem;height:1rem;margin-left:auto;transition:transform .15s}
+.grp>summary .soon+.chev{margin-left:var(--s1)}
+.grp[open]>summary .chev{transform:rotate(180deg)}
+.grp .sub{display:grid;gap:2px;margin:2px 0 var(--s1) 1.35rem;padding-left:var(--s3);border-left:1px solid var(--night-line)}
+.side nav .grp .sub a{height:2.2rem;font-size:var(--fs-xs)}

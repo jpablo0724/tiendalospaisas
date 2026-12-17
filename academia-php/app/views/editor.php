@@ -36,17 +36,6 @@ require __DIR__ . '/shell_top.php';
         <?php endif; ?>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab<?= $tab === 'imagen' ? ' on' : '' ?>" role="tab" id="tab-imagen" data-t="imagen" aria-selected="<?= $tab === 'imagen' ? 'true' : 'false' ?>">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
-          Imagen
-        </button>
-        <button type="button" class="tab<?= $tab === 'texto' ? ' on' : '' ?>" role="tab" id="tab-texto" data-t="texto" aria-selected="<?= $tab === 'texto' ? 'true' : 'false' ?>">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>
-          Texto
-        </button>
-      </div>
-
       <section class="chat card" id="panel-texto" <?= $tab === 'texto' ? '' : 'hidden' ?>>
         <div class="chat-log" id="chat-log" aria-live="polite">
           <div class="chat-empty" id="chat-empty">
@@ -274,15 +263,16 @@ require __DIR__ . '/shell_top.php';
     // Pestañas e IA de texto (chat)
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      var tabs = document.querySelectorAll('.tab'), meter = $('meter');
+      // Las pestañas son las subpestañas del menú lateral (Editor con IA > Imagen / Texto).
+      var tabs = document.querySelectorAll('[data-sub]'), meter = $('meter');
       function mostrar(t) {
-        tabs.forEach(function (b) { var on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        tabs.forEach(function (b) { var on = b.dataset.sub === t; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
         $('panel-imagen').hidden = t !== 'imagen'; $('panel-texto').hidden = t !== 'texto';
         if (meter) meter.hidden = t !== 'imagen';
         history.replaceState(null, '', t === 'texto' ? '?tab=texto' : location.pathname);
         if (t === 'texto') $('chat-in').focus();
       }
-      tabs.forEach(function (b) { b.addEventListener('click', function () { mostrar(b.dataset.t); }); });
+      tabs.forEach(function (b) { b.addEventListener('click', function (e) { e.preventDefault(); mostrar(b.dataset.sub); }); });
       if (meter && $('panel-imagen').hidden) meter.hidden = true;
 
       var log = $('chat-log'), input = $('chat-in'), go = $('chat-go'), err = $('chat-err'), msgs = [], busy = false;
