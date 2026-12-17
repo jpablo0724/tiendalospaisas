@@ -221,7 +221,7 @@ function ia_director(string $peticion, bool $iter, int $nRefs, array $hist, ?arr
     }
 
     $base = [
-        'model' => (string)ia_cfg('ia_director_modelo', 'gpt-5-mini'),
+        'model' => (string)ia_cfg('ia_director_modelo', 'gpt-5.4-mini'),
         'messages' => [['role' => 'system', 'content' => $sys], ['role' => 'user', 'content' => $contenido]],
         'response_format' => ['type' => 'json_object'],
     ];

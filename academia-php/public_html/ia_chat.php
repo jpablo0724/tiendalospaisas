@@ -60,7 +60,7 @@ $sys = 'Eres un asistente de redacción para emprendedores y dueños de tiendas 
     . 'Si te piden algo ajeno a escribir textos, responde con amabilidad que aquí ayudas con textos y redacción.';
 
 $base = [
-    'model' => (string)ia_cfg('ia_chat_modelo', 'gpt-5-mini'),
+    'model' => (string)ia_cfg('ia_chat_modelo', 'gpt-5.4-mini'),
     'messages' => array_merge([['role' => 'system', 'content' => $sys]], $hist),
 ];
 $respuesta = null; $detalle = '';
