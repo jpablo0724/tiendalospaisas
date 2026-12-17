@@ -1,0 +1,55 @@
+name: Desplegar academia a Hostinger
+
+# Se ejecuta al subir cambios de academia-php a main (o a mano desde la pestaña Actions).
+on:
+  push:
+    branches: [main]
+    paths: ['academia-php/**', '.github/workflows/deploy-academia.yml']
+  workflow_dispatch:
+
+concurrency: deploy-academia
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+    steps:
+      - name: Comprobar credenciales
+        run: |
+          if [ -z "${{ secrets.FTP_HOST }}" ] || [ -z "${{ secrets.FTP_USER }}" ] || [ -z "${{ secrets.FTP_PASS }}" ] || [ -z "${{ secrets.FTP_DIR }}" ]; then
+            echo "::error::Faltan los secretos FTP_HOST, FTP_USER, FTP_PASS o FTP_DIR en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # public_html: el sitio público
+      - name: Subir public_html
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASS }}
+          protocol: ftps
+          local-dir: academia-php/public_html/
+          server-dir: ${{ secrets.FTP_DIR }}/public_html/
+          state-name: .deploy-state-public.json
+
+      # app: código PHP. Nunca se toca config.php ni storage (banco de imágenes y comprobantes).
+      - name: Subir app
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASS }}
+          protocol: ftps
+          local-dir: academia-php/app/
+          server-dir: ${{ secrets.FTP_DIR }}/app/
+          state-name: .deploy-state-app.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            config.php
+            storage/**
+            **/*.sql
