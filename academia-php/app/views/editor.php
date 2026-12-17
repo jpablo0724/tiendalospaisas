@@ -7,7 +7,7 @@ require __DIR__ . '/shell_top.php';
 ?>
       <section class="welcome">
         <h1>Editor con IA</h1>
-        <p>Sube una imagen o elige una del banco, describe el cambio y la IA la edita por ti.</p>
+        <p>Edita tus imágenes con IA o conversa con el asistente para crear tus textos.</p>
       </section>
 
       <?php if ($pronto): ?>
@@ -36,7 +36,46 @@ require __DIR__ . '/shell_top.php';
         <?php endif; ?>
       </div>
 
-      <div class="ia-grid">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab<?= $tab === 'imagen' ? ' on' : '' ?>" role="tab" id="tab-imagen" data-t="imagen" aria-selected="<?= $tab === 'imagen' ? 'true' : 'false' ?>">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+          Imagen
+        </button>
+        <button type="button" class="tab<?= $tab === 'texto' ? ' on' : '' ?>" role="tab" id="tab-texto" data-t="texto" aria-selected="<?= $tab === 'texto' ? 'true' : 'false' ?>">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>
+          Texto
+        </button>
+      </div>
+
+      <section class="chat card" id="panel-texto" <?= $tab === 'texto' ? '' : 'hidden' ?>>
+        <div class="chat-log" id="chat-log" aria-live="polite">
+          <div class="chat-empty" id="chat-empty">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+            <h2>¿Qué texto quieres crear hoy?</h2>
+            <p class="muted">Descripciones de productos, publicaciones, guiones, mensajes de WhatsApp, anuncios… Cuéntame y lo escribimos juntos.</p>
+            <div class="chips presets" role="group" aria-label="Ideas">
+              <button type="button" class="chip" data-c="Escribe una descripción atractiva para un producto de mi tienda. Pregúntame lo que necesites saber.">Descripción de producto</button>
+              <button type="button" class="chip" data-c="Crea 3 ideas de publicaciones para redes sociales para una promoción de fin de año.">Posts para redes</button>
+              <button type="button" class="chip" data-c="Redacta un mensaje de WhatsApp para avisar a mis clientes de una oferta de Black Friday.">Mensaje de WhatsApp</button>
+              <button type="button" class="chip" data-c="Escribe un guion corto de 30 segundos para un video de mi producto.">Guion de video</button>
+            </div>
+          </div>
+        </div>
+        <p class="notice error" id="chat-err" hidden></p>
+        <form id="chat-form" class="chat-form">
+          <div class="composer">
+            <textarea id="chat-in" rows="1" maxlength="2000" required placeholder="Escribe lo que necesitas… (Enter envía, Shift+Enter salta de línea)"></textarea>
+            <div class="comp-bar">
+              <button type="button" class="linkbtn" id="chat-new" hidden>Nueva conversación</button>
+              <span class="muted" id="chat-left"><?= $chatQuedan === null ? '' : $chatQuedan . ' mensajes disponibles hoy' ?></span>
+              <button type="submit" class="dl chat-send" id="chat-go">Enviar</button>
+            </div>
+          </div>
+        </form>
+        <p class="muted ai-note">Texto generado con inteligencia artificial. Revísalo antes de publicarlo.</p>
+      </section>
+
+      <div class="ia-grid" id="panel-imagen" <?= $tab === 'imagen' ? '' : 'hidden' ?>>
         <section class="card">
           <form id="ia-form" class="stack" enctype="multipart/form-data">
             <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
@@ -229,6 +268,93 @@ require __DIR__ . '/shell_top.php';
           })
           .catch(function () { $('out-spin').hidden = true; if (versions.length) elegir(cur); else $('out-empty').hidden = false; fallo('Error de conexión. Inténtalo de nuevo.'); })
           .then(function () { delete go.dataset.busy; if (!bloqueadoPorLimite) { go.disabled = false; modo(); } });
+      });
+    })();
+
+    // Pestañas e IA de texto (chat)
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var tabs = document.querySelectorAll('.tab'), meter = $('meter');
+      function mostrar(t) {
+        tabs.forEach(function (b) { var on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        $('panel-imagen').hidden = t !== 'imagen'; $('panel-texto').hidden = t !== 'texto';
+        if (meter) meter.hidden = t !== 'imagen';
+        history.replaceState(null, '', t === 'texto' ? '?tab=texto' : location.pathname);
+        if (t === 'texto') $('chat-in').focus();
+      }
+      tabs.forEach(function (b) { b.addEventListener('click', function () { mostrar(b.dataset.t); }); });
+      if (meter && $('panel-imagen').hidden) meter.hidden = true;
+
+      var log = $('chat-log'), input = $('chat-in'), go = $('chat-go'), err = $('chat-err'), msgs = [], busy = false;
+      var csrf = <?= json_encode(csrf_token()) ?>;
+
+      function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+      function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>').replace(/`([^`]+)`/g, '<code>$1</code>'); }
+      // Markdown mínimo y seguro (se escapa todo el HTML antes de formatear).
+      function md(t) {
+        var out = [], list = null, lines = t.replace(/\r/g, '').split('\n');
+        function cerrar() { if (list) { out.push('</' + list + '>'); list = null; } }
+        lines.forEach(function (l) {
+          var m;
+          if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== 'ul') { cerrar(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+          else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { cerrar(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+          else if ((m = l.match(/^\s*#{1,4}\s+(.*)/))) { cerrar(); out.push('<h3>' + inline(m[1]) + '</h3>'); }
+          else if (l.trim() === '') { cerrar(); }
+          else { cerrar(); out.push('<p>' + inline(l) + '</p>'); }
+        });
+        cerrar(); return out.join('');
+      }
+      function burbuja(rol, texto) {
+        $('chat-empty').hidden = true; $('chat-new').hidden = false;
+        var d = document.createElement('div'); d.className = 'msg ' + (rol === 'user' ? 'me' : 'ai');
+        var b = document.createElement('div'); b.className = 'bub';
+        if (rol === 'user') b.textContent = texto; else b.innerHTML = md(texto);
+        d.appendChild(b);
+        if (rol !== 'user') {
+          var c = document.createElement('button'); c.type = 'button'; c.className = 'copy'; c.textContent = 'Copiar';
+          c.addEventListener('click', function () {
+            (navigator.clipboard ? navigator.clipboard.writeText(texto) : Promise.reject()).then(function () { c.textContent = 'Copiado'; }, function () { c.textContent = 'No se pudo'; });
+            setTimeout(function () { c.textContent = 'Copiar'; }, 1600);
+          });
+          d.appendChild(c);
+        }
+        log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+      }
+      function ajustar() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 200) + 'px'; }
+      input.addEventListener('input', ajustar);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chat-form').requestSubmit(); }
+      });
+      document.querySelectorAll('[data-c]').forEach(function (b) {
+        b.addEventListener('click', function () { input.value = b.dataset.c; ajustar(); input.focus(); });
+      });
+      $('chat-new').addEventListener('click', function () {
+        if (busy) return;
+        msgs = []; err.hidden = true;
+        log.querySelectorAll('.msg').forEach(function (n) { n.remove(); });
+        $('chat-empty').hidden = false; $('chat-new').hidden = true; input.focus();
+      });
+      $('chat-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var txt = input.value.trim(); if (!txt || busy) return;
+        busy = true; go.disabled = true; err.hidden = true;
+        msgs.push({ role: 'user', content: txt });
+        burbuja('user', txt); input.value = ''; ajustar();
+        var esp = document.createElement('div'); esp.className = 'msg ai'; esp.innerHTML = '<div class="bub typing"><i></i><i></i><i></i></div>';
+        log.appendChild(esp); log.scrollTop = log.scrollHeight;
+
+        var fd = new FormData(); fd.append('_csrf', csrf); fd.append('mensajes', JSON.stringify(msgs));
+        fetch('/ia_chat.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && !j.error, j: j }; }, function () { return { ok: false, j: { error: 'Respuesta inesperada del servidor.' } }; }); })
+          .then(function (r) {
+            esp.remove();
+            if (!r.ok) { msgs.pop(); input.value = txt; ajustar(); err.textContent = r.j.error || 'No se pudo generar la respuesta.'; err.hidden = false; return; }
+            msgs.push({ role: 'assistant', content: r.j.respuesta });
+            burbuja('assistant', r.j.respuesta);
+            if (r.j.quedan !== null && r.j.quedan !== undefined) $('chat-left').textContent = r.j.quedan + ' mensajes disponibles hoy';
+          })
+          .catch(function () { esp.remove(); msgs.pop(); input.value = txt; ajustar(); err.textContent = 'Error de conexión. Inténtalo de nuevo.'; err.hidden = false; })
+          .then(function () { busy = false; go.disabled = false; input.focus(); });
       });
     })();
   </script>
