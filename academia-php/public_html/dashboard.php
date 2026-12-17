@@ -12,12 +12,15 @@ $bloqueado = $acceso['estado'] !== 'activo';
 $imagenes = [];
 foreach ($carpetas as $dir => $nombre) {
     $files = glob(STORAGE . "/banco/$dir/*.{jpg,jpeg,png,webp,gif,mp4,webm,mov}", GLOB_BRACE) ?: [];
-    natcasesort($files);
     foreach ($files as $f) {
         $base = basename($f);
         $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
         $url = '/media.php?f=' . rawurlencode($dir . '/' . $base);
+        // Portada opcional de un video: app/storage/portadas/<carpeta>/<archivo>.jpg
+        $portada = STORAGE . "/portadas/$dir/$base.jpg";
         $imagenes[] = [
+            'fecha' => (int)filemtime($f),
+            'portada' => is_file($portada) ? $url . '&s=poster&v=' . filemtime($portada) : '',
             'ruta' => $dir . '/' . $base,
             'titulo' => $titulos[$dir . '/' . $base] ?? ucfirst(trim(preg_replace('/[-_]+/', ' ', pathinfo($base, PATHINFO_FILENAME)))),
             'categoria' => $nombre,
@@ -33,6 +36,8 @@ foreach ($carpetas as $dir => $nombre) {
         ];
     }
 }
+// Lo más nuevo primero (fecha de subida), mezclando las categorías.
+usort($imagenes, fn($a, $b) => [$b['fecha'], $a['archivo']] <=> [$a['fecha'], $b['archivo']]);
 require __DIR__ . '/../app/ia.php';
 $ia_visible = ia_activo() || $es_super;
 $instrucciones = (string)($cfg['pago_instrucciones'] ?? '');

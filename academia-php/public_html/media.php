@@ -17,7 +17,11 @@ if (!isset($tipos[$ext]) || !is_file($path)) { http_response_code(404); exit; }
 
 // Variante ligera (miniatura o vista) para no mover los originales pesados en la galería.
 $maxAge = 3600;
-if (empty($_GET['d']) && isset($_GET['s'])) {
+if (empty($_GET['d']) && ($_GET['s'] ?? '') === 'poster') {
+    $path = STORAGE . '/portadas/' . $ruta . '.jpg';
+    if (!is_file($path)) { http_response_code(404); exit; }
+    $ext = 'jpg'; $maxAge = 604800;
+} elseif (empty($_GET['d']) && isset($_GET['s'])) {
     require __DIR__ . '/../app/thumbs.php';
     $v = variante($path, $ruta, (string)$_GET['s']);
     if ($v) { $path = $v; $ext = 'webp'; $maxAge = 604800; }

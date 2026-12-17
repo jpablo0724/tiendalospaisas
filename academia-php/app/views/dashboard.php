@@ -60,8 +60,11 @@ require __DIR__ . '/shell_top.php';
           <?php else: ?>
           <button type="button" class="thumb" data-open aria-label="Ver <?= e($im['titulo']) ?>"
                   data-ruta="<?= e($im['ruta']) ?>" data-url="<?= e($im['url']) ?>" data-view="<?= e($im['vista']) ?>" data-title="<?= e($im['titulo']) ?>" data-cat="<?= e($im['categoria']) ?>"
-                  data-fmt="<?= e($im['formato']) ?>" data-file="<?= e($im['archivo']) ?>" data-dl="<?= e($im['descarga']) ?>" data-video="<?= $im['reproducible'] ? '1' : '0' ?>">
-            <?php if ($im['reproducible']): ?>
+                  data-fmt="<?= e($im['formato']) ?>" data-file="<?= e($im['archivo']) ?>" data-dl="<?= e($im['descarga']) ?>" data-video="<?= $im['reproducible'] ? '1' : '0' ?>" data-poster="<?= e($im['portada']) ?>">
+            <?php if ($im['portada']): ?>
+            <img src="<?= e($im['portada']) ?>" alt="" loading="lazy" decoding="async">
+            <?php if ($im['reproducible']): ?><span class="play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><?php endif; ?>
+            <?php elseif ($im['reproducible']): ?>
             <video src="<?= e($im['url']) ?>#t=0.1" preload="metadata" muted playsinline></video>
             <span class="play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
             <?php elseif ($im['video']): ?>
@@ -133,7 +136,7 @@ require __DIR__ . '/shell_top.php';
       document.querySelectorAll('[data-open]').forEach(function (b) {
         b.addEventListener('click', function () {
           var d = b.dataset, el;
-          if (d.video === '1') { el = document.createElement('video'); el.controls = true; el.autoplay = true; el.playsInline = true; el.src = d.url; }
+          if (d.video === '1') { el = document.createElement('video'); el.controls = true; el.autoplay = true; el.playsInline = true; if (d.poster) el.poster = d.poster; el.src = d.url; }
           else if (/\.mov$/i.test(d.file)) { el = document.createElement('p'); el.style.color = '#fff'; el.style.padding = '1rem'; el.textContent = 'Este formato no se puede previsualizar. Descárgalo para verlo.'; }
           else { el = document.createElement('img'); el.alt = d.title; el.src = d.view; }
           media.innerHTML = ''; media.appendChild(el);

@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('/admin.php');
 }
 
-$pendientes = db()->query("SELECT p.id, p.creado_en, u.nombre, u.email FROM pagos p JOIN users u ON u.id = p.user_id WHERE p.estado = 'pendiente' ORDER BY p.id")->fetchAll();
+$porRevisar = db()->query("SELECT p.id, p.creado_en, u.nombre, u.email FROM pagos p JOIN users u ON u.id = p.user_id WHERE p.estado = 'pendiente' ORDER BY p.id")->fetchAll();
 $estudiantes = db()->query("SELECT u.id, u.nombre, u.email, u.rol, u.acceso_hasta, u.ia_cupo, u.creado_en,
     (SELECT COUNT(*) FROM ia_usos i WHERE i.user_id = u.id AND i.estado = 'ok' AND i.creado_en >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS ia_mes
     FROM users u WHERE u.rol = 'estudiante' ORDER BY u.id DESC")->fetchAll();
@@ -68,4 +68,4 @@ foreach (db()->query('SELECT id, user_id, estado, dias, nota, creado_en FROM pag
 }
 foreach ($estudiantes as &$s) { $s['acceso'] = estado_acceso($s); $s['historial'] = $historial[$s['id']] ?? []; }
 unset($s);
-render('admin', compact('user', 'pendientes', 'estudiantes', 'ia_global', 'ia_tope_global', 'ia_cupo_def'));
+render('admin', compact('user', 'porRevisar', 'estudiantes', 'ia_global', 'ia_tope_global', 'ia_cupo_def'));

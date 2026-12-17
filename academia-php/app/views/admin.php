@@ -11,11 +11,11 @@ require __DIR__ . '/shell_top.php';
       </section>
 
       <section class="card">
-        <h2>Comprobantes por revisar <span class="pill pendiente"><?= count($pendientes) ?></span></h2>
-        <?php if (!$pendientes): ?>
+        <h2>Comprobantes por revisar <span class="pill pendiente"><?= count($porRevisar) ?></span></h2>
+        <?php if (!$porRevisar): ?>
           <p class="muted">No hay comprobantes pendientes.</p>
         <?php endif; ?>
-        <?php foreach ($pendientes as $p): ?>
+        <?php foreach ($porRevisar as $p): ?>
         <div class="review">
           <div class="who">
             <strong><?= e($p['nombre']) ?></strong>
